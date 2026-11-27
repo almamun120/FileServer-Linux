@@ -719,6 +719,7 @@ struct SearchCtx {
     bool hidden = false;
     std::string results = "[";
     int count = 0;
+    fs::path skip;  // already searched through another root; do not descend again
     std::chrono::steady_clock::time_point deadline;
 };
 
@@ -745,6 +746,10 @@ void searchDir(SearchCtx& c, const fs::path& dir, const std::string& vpath, cons
             c.results += item;
             c.count++;
         }
+        if (k.isDir && !c.skip.empty()) {
+            std::error_code eq;
+            if (fs::equivalent(k.path, c.skip, eq)) continue;
+        }
         if (k.isDir && !isLinkLike(k.path) && !skipInSearch(k.path)) searchDir(c, k.path, childV, display + "/" + k.name, depth + 1);
     }
 }
@@ -762,8 +767,15 @@ HttpResponse FileService::apiSearch(const Query& q) {
 
     if (base == "/") {
         const auto all = roots(false);
+        // the user folder is searched first (it is what people look for and it is small), so a slow
+        // drive scan hitting the time limit cannot hide it; the drives then skip it to avoid duplicates
         for (const auto& r : all) {
-            // the user folder is part of the drive it lives on; searching it twice only adds duplicates
+            if (r.kind == "user") {
+                searchDir(c, r.path, "/" + urlEncode(r.key), r.key, 0);
+                c.skip = r.path;
+            }
+        }
+        for (const auto& r : all) {
             if (r.kind == "user") continue;
             // a disk mounted below another shared disk (e.g. /media/x below /) is reached through that one
             bool nested = false;
@@ -772,12 +784,6 @@ HttpResponse FileService::apiSearch(const Query& q) {
             }
             if (nested) continue;
             searchDir(c, r.path, "/" + urlEncode(r.key), r.key, 0);
-        }
-        // when no drives are shared (user folder only) search that instead
-        if (c.count == 0) {
-            for (const auto& r : roots(false)) {
-                if (r.kind == "user") searchDir(c, r.path, "/" + urlEncode(r.key), r.key, 0);
-            }
         }
     } else {
         Resolved res;
