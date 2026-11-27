@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=File Server
+Name[bn]=ফাইল সার্ভার
+GenericName=Network file server
+Comment=Share this computer's files with your phone or other devices over Wi-Fi
+Comment[bn]=ফোন বা অন্য ডিভাইস থেকে এই কম্পিউটারের ফাইল ব্রাউজ ও ম্যানেজ করুন
+Exec=file-server
+Icon=file-server
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+Keywords=file;server;share;http;wifi;lan;phone;transfer;
+StartupWMClass=FileServer
